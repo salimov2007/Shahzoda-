@@ -1,0 +1,483 @@
+<title>Shahzoda uchun pion</title>
+<meta name="claude:search" content="Romantic particle animation in Uzbek. A glowing dust envelope marked FOR YOU opens into a pink swirl, the recipient's name writes itself in script, then everything becomes a glowing particle rose. Has ASCII and sound toggles. Also known as a love letter or gift website for her.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;800&family=Pinyon+Script&display=swap">
+<style>
+  /* Layout: one full-bleed particle stage; small pills hug the top edge, the envelope caption and the name sit under the drawing. */
+  :root {
+    --bg: #0f0710;
+    --bg-glow: #2b0f2a;
+    --ink: #f7e3ec;
+    --ink-dim: #c79fb4;
+    --rose: #ff3d8f;
+    --rose-soft: #ffb6d3;
+    --leaf: #46e3a2;
+    --line: rgba(255, 190, 215, .38);
+    --display: "Pinyon Script", "Great Vibes", "Snell Roundhand", cursive;
+    --label: "Jost", "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--label); overflow: hidden; }
+
+  .stage {
+    position: relative; height: 100%; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 38%, #40132f 0%, var(--bg-glow) 38%, var(--bg) 78%);
+  }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .bar {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+    display: flex; justify-content: flex-end; gap: 8px;
+    padding: 14px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+  }
+  .pill {
+    font: 500 10.5px/1 var(--label); letter-spacing: .2em; text-transform: uppercase;
+    color: var(--ink); background: rgba(255, 200, 225, .07);
+    border: 1px solid var(--line); border-radius: 999px; padding: 9px 13px;
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+    transition: background .25s, border-color .25s, opacity .6s;
+  }
+  .pill:hover { background: rgba(255, 200, 225, .16); }
+  .pill[aria-pressed="true"] { background: rgba(255, 110, 170, .22); border-color: rgba(255, 170, 205, .75); }
+  .pill:focus-visible, .open:focus-visible { outline: 2px solid var(--rose-soft); outline-offset: 3px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-dim); opacity: .55; }
+  .pill[aria-pressed="true"] .dot { background: var(--rose-soft); opacity: 1; box-shadow: 0 0 8px var(--rose); }
+
+  .intro, .final {
+    position: absolute; left: 0; right: 0; z-index: 2; text-align: center;
+    padding: 0 max(16px, env(safe-area-inset-left, 0px));
+    transition: opacity 1.2s ease, transform 1.2s ease;
+  }
+  .intro { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .intro.gone { opacity: 0; transform: translateY(8px); pointer-events: none; }
+  .cap { margin: 0; font: 500 10.5px/1.4 var(--label); letter-spacing: .3em; text-transform: uppercase; color: var(--ink-dim); }
+  .open {
+    font: 500 11px/1 var(--label); letter-spacing: .26em; text-transform: uppercase; color: var(--rose-soft);
+    background: rgba(255, 80, 150, .1); border: 1px solid rgba(255, 150, 195, .6); border-radius: 999px;
+    padding: 12px 20px; cursor: pointer; box-shadow: 0 0 22px rgba(255, 60, 140, .22);
+    transition: background .25s, box-shadow .25s;
+  }
+  .open:hover { background: rgba(255, 80, 150, .22); box-shadow: 0 0 30px rgba(255, 60, 140, .4); }
+
+  .final { opacity: 0; transform: translateY(10px); pointer-events: none; padding-left: 12px; padding-right: 12px; }
+  .final.on { opacity: 1; transform: none; }
+  .to { margin: 0 0 2px; font: 400 11px/1 var(--label); letter-spacing: .32em; text-transform: uppercase; color: var(--ink-dim); }
+  .name {
+    margin: 0; font: 400 clamp(52px, 11vw, 92px)/1.15 var(--display); color: #ffd6e6;
+    text-shadow: 0 0 20px rgba(255, 70, 150, .55);
+  }
+
+  .replay {
+    position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 3;
+    transform: translateX(-50%); opacity: 0; pointer-events: none;
+  }
+  .replay.on { opacity: .8; pointer-events: auto; }
+  .replay.on:hover { opacity: 1; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+
+<main class="stage" id="stage">
+  <canvas id="c" aria-hidden="true"></canvas>
+
+  <div class="bar">
+    <button class="pill" id="ascii" type="button" aria-pressed="false">ASCII</button>
+    <button class="pill" id="snd" type="button" aria-pressed="false"><span class="dot"></span>Ovoz</button>
+  </div>
+
+  <div class="intro" id="intro">
+    <p class="cap" id="cap">Senga pion guli</p>
+    <button class="open" id="open" type="button">Konvertni ochish</button>
+  </div>
+
+  <div class="final" id="final">
+    <p class="to">Sen uchun</p>
+    <h1 class="name" id="nameEl">Gulirano</h1>
+  </div>
+
+  <button class="pill replay" id="replay" type="button">Qaytadan</button>
+  <span class="sr" aria-live="polite" id="live"></span>
+</main>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const stageEl = $('#stage'), cvs = $('#c'), ctx = cvs.getContext('2d');
+  const introEl = $('#intro'), finalEl = $('#final'), openBtn = $('#open');
+  const asciiBtn = $('#ascii'), sndBtn = $('#snd'), replayBtn = $('#replay');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- fixed recipient name ---------- */
+  function readName() { return 'Shahzoda'; }
+  let NAME = readName();
+  function applyName() {
+    $('#nameEl').textContent = NAME;
+    $('#cap').textContent = NAME + ', senga pion guli';
+    document.title = NAME + ' uchun xat';
+  }
+  applyName();
+
+  /* ---------- sizing ---------- */
+  let W = 0, H = 0, DPR = 1;
+  const N = Math.min(innerWidth, innerHeight) < 600 || innerWidth < 600 ? 5200 : 9500;
+  function resize() {
+    W = stageEl.clientWidth; H = stageEl.clientHeight;
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
+  }
+
+  /* ---------- particles ---------- */
+  const P = [];
+  for (let i = 0; i < N; i++) {
+    P.push({
+      x: Math.random() * 1000, y: Math.random() * 1000, vx: 0, vy: 0,
+      tx: 0, ty: 0, k: 0.03 + Math.random() * 0.05, s: 1.25 + Math.random() * 1.45,
+      r: 255, g: 200, b: 215, a: 0, tr: 255, tg: 200, tb: 215, ta: 1,
+      ph: Math.random() * 6.283, kind: 0, amp: 0.9, sr: 0, sa: 0, sw: 0
+    });
+  }
+
+  /* ---------- geometry ---------- */
+  const env = () => {
+    const ew = Math.min(W * 0.72, 400), eh = ew * 0.62, cx = W / 2, cy = H * 0.42;
+    return { ew, eh, cx, cy, x0: cx - ew / 2, y0: cy - eh / 2, x1: cx + ew / 2, y1: cy + eh / 2 };
+  };
+  const roseGeo = () => {
+    const R = Math.min(H * 0.16, W * 0.24);
+    return { R, bx: W / 2, by: H * 0.27 };
+  };
+
+  function heart(o, x, y, s) {
+    o.beginPath(); o.moveTo(x, y + s * 0.9);
+    o.bezierCurveTo(x - s * 1.5, y - s * 0.1, x - s * 0.7, y - s * 1.1, x, y - s * 0.35);
+    o.bezierCurveTo(x + s * 0.7, y - s * 1.1, x + s * 1.5, y - s * 0.1, x, y + s * 0.9);
+    o.fill();
+  }
+
+  function sample(draw) {
+    const off = document.createElement('canvas'); off.width = W; off.height = H;
+    const o = off.getContext('2d', { willReadFrequently: true });
+    draw(o);
+    const d = o.getImageData(0, 0, W, H).data, out = [];
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+      const i = (y * W + x) * 4;
+      if (d[i + 3] > 110) out.push(x, y, d[i], d[i + 1], d[i + 2], d[i + 3] / 255, 0);
+    }
+    return out;
+  }
+
+  function drawEnvelope(o) {
+    const e = env();
+    o.lineCap = 'round'; o.lineJoin = 'round';
+    o.strokeStyle = 'rgb(255,208,200)'; o.lineWidth = 3.5;
+    o.strokeRect(e.x0, e.y0, e.ew, e.eh);
+    o.beginPath(); o.moveTo(e.x0, e.y0); o.lineTo(e.cx, e.cy + e.eh * 0.07); o.lineTo(e.x1, e.y0); o.stroke();
+    o.lineWidth = 2.6;
+    o.beginPath(); o.moveTo(e.x0, e.y1); o.lineTo(e.x0 + e.ew * 0.34, e.cy + e.eh * 0.04); o.stroke();
+    o.beginPath(); o.moveTo(e.x1, e.y1); o.lineTo(e.x1 - e.ew * 0.34, e.cy + e.eh * 0.04); o.stroke();
+    o.fillStyle = 'rgb(255,105,170)'; heart(o, e.cx, e.cy + e.eh * 0.03, e.eh * 0.085);
+    o.fillStyle = 'rgb(255,236,242)';
+    o.font = '800 ' + Math.round(e.eh * 0.2) + 'px Jost, "Arial Black", sans-serif';
+    o.textAlign = 'center'; o.textBaseline = 'middle';
+    try { o.letterSpacing = Math.round(e.eh * 0.02) + 'px'; } catch (x) {}
+    o.fillText('FOR YOU', e.cx, e.cy + e.eh * 0.29);
+  }
+
+  function drawName(o) {
+    let fs = 220;
+    const maxW = Math.min(W * 0.84, 680);
+    o.textAlign = 'center'; o.textBaseline = 'middle';
+    o.font = fs + 'px "Pinyon Script", "Great Vibes", cursive';
+    const w = o.measureText(NAME).width;
+    if (w > maxW) fs = Math.floor(fs * maxW / w);
+    o.font = fs + 'px "Pinyon Script", "Great Vibes", cursive';
+    o.fillStyle = 'rgb(255,176,212)';
+    o.fillText(NAME, W / 2, H * 0.45);
+  }
+
+  function buildPeony() {
+    // Gulni alohida qatlamlarda chizamiz, so‘ng zarrachalarga aylantiramiz.
+    return sample((o) => {
+      const { R, bx, by } = roseGeo();
+      const flowerR = R * 1.18;
+
+      // Yumshoq tashqi nur.
+      const glow = o.createRadialGradient(bx, by, flowerR * 0.12, bx, by, flowerR * 1.65);
+      glow.addColorStop(0, 'rgba(255,105,175,.22)');
+      glow.addColorStop(1, 'rgba(255,105,175,0)');
+      o.fillStyle = glow;
+      o.beginPath(); o.arc(bx, by, flowerR * 1.65, 0, Math.PI * 2); o.fill();
+
+      // Pionning ko‘p qavatli, yumaloq gulbarglari.
+      const layers = [
+        { count: 15, len: 1.00, width: .43, rot: .02, colors: ['#ff78ad','#f84f91','#ffd0e1'] },
+        { count: 13, len: .83, width: .39, rot: .18, colors: ['#ff9bc2','#ff6da7','#ffe0eb'] },
+        { count: 11, len: .66, width: .35, rot: .04, colors: ['#ffc0d8','#ff8db8','#fff0f5'] },
+        { count: 9, len: .48, width: .31, rot: .23, colors: ['#ffd9e7','#ffaacb','#fff6f8'] }
+      ];
+
+      for (let li = 0; li < layers.length; li++) {
+        const L = layers[li];
+        for (let i = 0; i < L.count; i++) {
+          const a = i * Math.PI * 2 / L.count + L.rot;
+          o.save();
+          o.translate(bx, by);
+          o.rotate(a);
+          const len = flowerR * L.len;
+          const w = flowerR * L.width;
+          const grad = o.createLinearGradient(0, -len, 0, len * .18);
+          grad.addColorStop(0, L.colors[0]);
+          grad.addColorStop(.62, L.colors[1]);
+          grad.addColorStop(1, L.colors[2]);
+          o.fillStyle = grad;
+          o.shadowColor = 'rgba(255,70,145,.22)';
+          o.shadowBlur = 8;
+          o.beginPath();
+          o.moveTo(0, 0);
+          o.bezierCurveTo(-w*.58, -len*.28, -w*.68, -len*.82, 0, -len);
+          o.bezierCurveTo(w*.68, -len*.82, w*.58, -len*.28, 0, 0);
+          o.closePath(); o.fill();
+          o.shadowBlur = 0;
+          o.strokeStyle = 'rgba(255,245,250,.34)';
+          o.lineWidth = Math.max(1, R * .012);
+          o.stroke();
+          // Nozik markaziy tomir.
+          o.beginPath(); o.moveTo(0, -len*.08); o.quadraticCurveTo(w*.05, -len*.48, 0, -len*.88);
+          o.strokeStyle = 'rgba(255,245,250,.24)'; o.lineWidth = Math.max(.7, R*.008); o.stroke();
+          o.restore();
+        }
+      }
+
+      // Markazdagi mayda oltin changchalar.
+      const centerR = flowerR * .19;
+      const cg = o.createRadialGradient(bx, by, 1, bx, by, centerR);
+      cg.addColorStop(0, '#fff9ce'); cg.addColorStop(.55, '#ffd66e'); cg.addColorStop(1, '#f49a47');
+      o.fillStyle = cg;
+      o.beginPath(); o.arc(bx, by, centerR, 0, Math.PI*2); o.fill();
+      for (let i = 0; i < 95; i++) {
+        const a = i * 2.39996, r = centerR * (.25 + .72 * ((i % 13) / 13));
+        const x = bx + Math.cos(a)*r, y = by + Math.sin(a)*r*.78;
+        o.fillStyle = i % 3 ? '#fff4b5' : '#d87935';
+        o.beginPath(); o.arc(x, y, Math.max(1, R*.012), 0, Math.PI*2); o.fill();
+      }
+
+      // Egilgan yashil poya.
+      o.lineCap = 'round';
+      o.strokeStyle = '#43bd78'; o.lineWidth = Math.max(5, R*.075);
+      o.beginPath(); o.moveTo(bx, by + flowerR*.78);
+      o.bezierCurveTo(bx + R*.12, by + R*1.45, bx - R*.08, by + R*2.1, bx + R*.05, by + R*2.65);
+      o.stroke();
+
+      // Ikki yaproq — gradient va tomir bilan.
+      function leaf(x, y, angle, scale) {
+        o.save(); o.translate(x, y); o.rotate(angle); o.scale(scale, scale);
+        const lg = o.createLinearGradient(-R*.5, 0, R*.5, 0);
+        lg.addColorStop(0, '#16794d'); lg.addColorStop(.5, '#55d88d'); lg.addColorStop(1, '#1b965c');
+        o.fillStyle = lg;
+        o.beginPath(); o.moveTo(0,0);
+        o.bezierCurveTo(-R*.28,-R*.36,-R*.82,-R*.30,-R*.92,0);
+        o.bezierCurveTo(-R*.60,R*.34,-R*.20,R*.24,0,0); o.fill();
+        o.strokeStyle = 'rgba(220,255,225,.65)'; o.lineWidth = Math.max(1,R*.014);
+        o.beginPath(); o.moveTo(0,0); o.quadraticCurveTo(-R*.42,-R*.03,-R*.86,0); o.stroke();
+        o.restore();
+      }
+      leaf(bx + R*.02, by + R*1.55, -.28, 1);
+      leaf(bx - R*.02, by + R*2.02, 2.82, .83);
+    });
+  }
+
+  /* ---------- targets ---------- */
+  function assign(list, stage) {
+    const n = list.length / 7;
+    for (const p of P) {
+      const q = ((Math.random() * n) | 0) * 7;
+      p.tx = list[q] + (Math.random() - .5) * 1.4; p.ty = list[q + 1] + (Math.random() - .5) * 1.4;
+      p.tr = list[q + 2]; p.tg = list[q + 3]; p.tb = list[q + 4]; p.ta = list[q + 5]; p.kind = list[q + 6];
+      p.amp = stage === 'rose' ? (p.kind === 1 ? 1.8 : 0.7) : 0.9;
+      p.k = 0.03 + Math.random() * 0.05;
+    }
+    if (stage === 'env') {
+      const e = env();
+      for (const p of P) if (Math.random() < 0.16) {
+        p.tx = e.x0 + 6 + Math.random() * (e.ew - 12); p.ty = e.y0 + 6 + Math.random() * (e.eh - 12);
+        p.tr = 255; p.tg = 196; p.tb = 214; p.ta = 0.3; p.kind = 0;
+      }
+    }
+  }
+  function toEnv()  { assign(sample(drawEnvelope), 'env'); }
+  function toName() { assign(sample(drawName), 'name'); }
+  function toRose() { assign(buildPeony(), 'rose'); }
+
+  /* ---------- layout of DOM captions ---------- */
+  function layout() {
+    const e = env(), g = roseGeo();
+    introEl.style.top = (e.y1 + 30) + 'px';
+    finalEl.style.top = (g.by + g.R * 2.8 + Math.min(H * 0.05, 36)) + 'px';
+  }
+
+  /* ---------- audio ---------- */
+  let ac = null, master = null, soundOn = false, soundTouched = false, sparkleTimer = 0;
+  function ensureAudio() {
+    if (ac) return true;
+    try {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = 0;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
+      master.connect(lp); lp.connect(ac.destination);
+      [220, 277.18, 329.63, 415.3, 493.88].forEach((f, i) => {
+        const o = ac.createOscillator(); o.type = i % 2 ? 'sine' : 'triangle'; o.frequency.value = f; o.detune.value = (i - 2) * 4;
+        const g = ac.createGain(); g.gain.value = 0.05;
+        const lfo = ac.createOscillator(); lfo.frequency.value = 0.05 + i * 0.021;
+        const lg = ac.createGain(); lg.gain.value = 0.03;
+        lfo.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(master); o.start(); lfo.start();
+      });
+      return true;
+    } catch (e) { ac = null; return false; }
+  }
+  function chime(freq, vol = 0.08, delay = 0) {
+    if (!ac || !soundOn) return;
+    const t0 = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.9);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + 2);
+  }
+  const SCALE = [659.25, 739.99, 830.61, 987.77, 1108.73, 1318.51];
+  function setSound(on) {
+    soundOn = on; sndBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (on) {
+      if (!ensureAudio()) { soundOn = false; sndBtn.setAttribute('aria-pressed', 'false'); return; }
+      ac.resume(); master.gain.setTargetAtTime(0.55, ac.currentTime, 0.4);
+    } else if (ac) master.gain.setTargetAtTime(0, ac.currentTime, 0.2);
+  }
+  function startSparkles() {
+    clearTimeout(sparkleTimer);
+    const tick = () => {
+      if (stage !== 'rose') return;
+      chime(SCALE[(Math.random() * SCALE.length) | 0], 0.045);
+      sparkleTimer = setTimeout(tick, 1500 + Math.random() * 1800);
+    };
+    sparkleTimer = setTimeout(tick, 1200);
+  }
+  sndBtn.addEventListener('click', () => { soundTouched = true; setSound(!soundOn); });
+
+  /* ---------- state machine ---------- */
+  let stage = 'env', timers = [], ascii = false;
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  const cancelAll = () => { timers.forEach(clearTimeout); timers = []; clearTimeout(sparkleTimer); };
+
+  openBtn.addEventListener('click', () => {
+    if (stage !== 'env') return;
+    stage = 'swirl'; introEl.classList.add('gone');
+    if (!soundTouched) setSound(true);
+    [659.25, 830.61, 987.77, 1318.51].forEach((f, i) => chime(f, 0.07, i * 0.13));
+    const m = Math.min(W, H), cx = W / 2, cy = H * 0.45;
+    for (const p of P) {
+      p.sr = m * (0.04 + 0.3 * Math.pow(Math.random(), 0.8)); p.sa = Math.random() * 6.283;
+      p.sw = 3.2 * 90 / (p.sr + 60) + Math.random() * 0.4;
+      p.tr = 255; p.tg = 35 + Math.random() * 95; p.tb = 140 + Math.random() * 60; p.ta = 0.92; p.kind = 0; p.amp = 0;
+      const a = Math.atan2(p.y - cy, p.x - cx);
+      p.vx += Math.cos(a) * (reduce ? 1 : 6) * Math.random(); p.vy += Math.sin(a) * (reduce ? 1 : 6) * Math.random();
+    }
+    later(() => { stage = 'name'; toName(); chime(523.25, 0.07); chime(783.99, 0.06, 0.15); $('#live').textContent = NAME; }, reduce ? 900 : 2400);
+    later(() => {
+      stage = 'rose'; toRose(); finalEl.classList.add('on'); replayBtn.classList.add('on');
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => chime(f, 0.07, i * 0.18));
+      startSparkles();
+    }, reduce ? 2200 : 5600);
+  });
+
+  replayBtn.addEventListener('click', () => {
+    cancelAll(); NAME = readName(); applyName();
+    finalEl.classList.remove('on'); replayBtn.classList.remove('on');
+    stage = 'env'; toEnv(); layout();
+    later(() => introEl.classList.remove('gone'), 900);
+  });
+  asciiBtn.addEventListener('click', () => {
+    ascii = !ascii; asciiBtn.setAttribute('aria-pressed', ascii ? 'true' : 'false');
+  });
+  addEventListener('hashchange', () => { if (stage === 'env') { NAME = readName(); applyName(); } });
+
+  /* ---------- pointer ---------- */
+  let px = -999, py = -999, flash = 0;
+  stageEl.addEventListener('pointermove', (e) => { const r = cvs.getBoundingClientRect(); px = e.clientX - r.left; py = e.clientY - r.top; });
+  stageEl.addEventListener('pointerleave', () => { px = py = -999; });
+  stageEl.addEventListener('pointerup', (e) => {
+    if (stage === 'rose' && !e.target.closest('button')) { flash = 1; chime(SCALE[(Math.random() * 6) | 0], 0.07); }
+    if (e.pointerType !== 'mouse') px = py = -999;
+  });
+
+  /* ---------- ambient stars ---------- */
+  const stars = Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 1.2, sp: 0.2 + Math.random() * 0.8, ph: Math.random() * 6.283 }));
+
+  /* ---------- loop ---------- */
+  let t = 0, last = 0;
+  const GLYPH = ['.', ':', '*', '+', 'o', '#'];
+
+  function step(dt) {
+    const f = dt * 60, damp = Math.pow(0.86, f), cc = 1 - Math.pow(0.9, f);
+    const cx = W / 2, cy = H * 0.45, swirl = stage === 'swirl';
+    for (let i = 0; i < N; i++) {
+      const p = P[i]; let tx, ty;
+      if (swirl) {
+        p.sa += p.sw * dt; tx = cx + Math.cos(p.sa) * p.sr; ty = cy + Math.sin(p.sa) * p.sr * 0.42;
+      } else {
+        tx = p.tx + Math.sin(t * 0.8 + p.ph) * p.amp; ty = p.ty + Math.cos(t * 1.05 + p.ph * 1.3) * p.amp;
+      }
+      p.vx += (tx - p.x) * p.k * f; p.vy += (ty - p.y) * p.k * f;
+      const dx = p.x - px, dy = p.y - py, d2 = dx * dx + dy * dy;
+      if (d2 < 8100) { const d = Math.sqrt(d2) + 0.01, F = (1 - d / 90) * 2.2 * f; p.vx += dx / d * F; p.vy += dy / d * F; }
+      p.vx *= damp; p.vy *= damp; p.x += p.vx * f; p.y += p.vy * f;
+      p.r += (p.tr - p.r) * cc; p.g += (p.tg - p.g) * cc; p.b += (p.tb - p.b) * cc; p.a += (p.ta - p.a) * cc;
+    }
+  }
+
+  function draw() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const s of stars) {
+      const a = 0.25 + 0.5 * (0.5 + 0.5 * Math.sin(t * s.sp * 2 + s.ph));
+      ctx.fillStyle = 'rgba(255,225,238,' + a.toFixed(2) + ')';
+      ctx.fillRect(s.x * W, ((s.y * H - t * 3 * s.sp) % H + H) % H, s.s, s.s);
+    }
+    const auto = Math.pow(Math.max(0, Math.sin(t * 0.9)), 12) * 0.8, fl = Math.max(auto, flash);
+    if (ascii) ctx.font = '10px ui-monospace, Menlo, Consolas, monospace';
+    for (let i = 0; i < N; i++) {
+      const p = P[i]; let a = p.a, r = p.r, g = p.g, b = p.b;
+      if (p.kind === 1 && stage === 'rose') {
+        a *= 0.8 + 0.2 * Math.sin(t * 2.1 + p.ph);
+        r = Math.min(255, r + fl * 90); g = Math.min(255, g + fl * 150); b = Math.min(255, b + fl * 120);
+      }
+      ctx.fillStyle = 'rgba(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ',' + a.toFixed(2) + ')';
+      if (ascii) ctx.fillText(GLYPH[Math.min(5, ((p.s - 1.1) / 1.2 * 6) | 0)], p.x, p.y);
+      else ctx.fillRect(p.x, p.y, p.s, p.s);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function frame(ts) {
+    const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts; t += dt;
+    flash = Math.max(0, flash - dt * 1.4);
+    step(dt); draw(); requestAnimationFrame(frame);
+  }
+
+  /* ---------- boot ---------- */
+  const fontsReady = Promise.race([
+    Promise.all([document.fonts.load('200px "Pinyon Script"'), document.fonts.load('800 40px Jost'), document.fonts.load('400 12px Jost')]).catch(() => {}),
+    new Promise((r) => setTimeout(r, 2500))
+  ]);
+  fontsReady.then(() => {
+    resize(); layout(); toEnv();
+    // pre-roll so the envelope is already formed on first paint
+    for (const p of P) { p.x = Math.random() * W; p.y = Math.random() * H; p.a = 0; }
+    for (let i = 0; i < 160; i++) step(1 / 60);
+    last = performance.now(); requestAnimationFrame(frame);
+    new ResizeObserver(() => {
+      resize(); layout();
+      if (stage === 'env') toEnv(); else if (stage === 'name') toName(); else if (stage === 'rose') toRose();
+    }).observe(stageEl);
+  });
+})();
+</script>
